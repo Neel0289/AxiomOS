@@ -71,6 +71,9 @@ import { createPaymentsController } from '../modules/payments/payments.controlle
 import { createLedgerRepository } from '../modules/ledger/ledger.repository.js';
 import { createLedgerService } from '../modules/ledger/ledger.service.js';
 import { createLedgerController } from '../modules/ledger/ledger.controller.js';
+import { createBillingRepository } from '../modules/billing/billing.repository.js';
+import { createBillingService } from '../modules/billing/billing.service.js';
+import { createBillingController } from '../modules/billing/billing.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -334,6 +337,18 @@ export function buildContainer(overrides = {}) {
   });
   const ledgerController = createLedgerController(ledgerService);
 
+  // Billing & Reconciliation repository, service & controller (Phase 8 — 15 APIs)
+  const billingRepo = createBillingRepository();
+  const billingService = createBillingService({
+    pool,
+    billingRepo,
+    orderRepo,
+    paymentsRepo,
+    supplierRepo,
+    auditRecorder,
+  });
+  const billingController = createBillingController(billingService);
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -361,6 +376,7 @@ export function buildContainer(overrides = {}) {
     inventoryControllers,
     paymentsController,
     ledgerController,
+    billingController,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

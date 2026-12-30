@@ -43,6 +43,8 @@ export const ErrorCodes = Object.freeze({
   JOURNAL_UNBALANCED: 'JOURNAL_UNBALANCED',
   PERIOD_CLOSED: 'PERIOD_CLOSED',
   ACCOUNT_INACTIVE: 'ACCOUNT_INACTIVE',
+  ALLOCATION_EXCEEDS_BALANCE: 'ALLOCATION_EXCEEDS_BALANCE',
+  CREDIT_LIMIT_EXCEEDED: 'CREDIT_LIMIT_EXCEEDED',
 });
 
 /**
@@ -207,13 +209,6 @@ export const PURCHASE_ORDER_STATUSES = Object.freeze([
   'cancelled',
 ]);
 export const ACCOUNT_TYPES = Object.freeze(['asset', 'liability', 'equity', 'revenue', 'expense']);
-export const ACCOUNT_TYPES = Object.freeze([
-  'asset',
-  'liability',
-  'equity',
-  'revenue',
-  'expense',
-]);
 export const RESERVATION_STATUSES = Object.freeze(['active', 'fulfilled', 'released', 'expired']);
 
 /**
@@ -328,4 +323,7 @@ export const ProvisionalPermissions = Object.freeze({
   LEDGER_WRITE: 'ledger.write',
   LEDGER_POST: 'ledger.post',
   REPORTS_READ: 'reports.read',
+  BILLING_READ: 'billing.read',
+  BILLING_WRITE: 'billing.write',
+  RECONCILIATION_RUN: 'reconciliation.run',
 });
