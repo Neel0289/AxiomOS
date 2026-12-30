@@ -9,14 +9,23 @@ import { notFoundMiddleware } from './middleware/not-found.middleware.js';
 import { errorHandlerMiddleware } from './middleware/error-handler.middleware.js';
 import { createHealthRouter } from './health/health.routes.js';
 import { createIdentityRouter } from './modules/identity/identity.routes.js';
+import { createCustomersRouter } from './modules/customers/customers.routes.js';
 
 /**
  * Configure the Express application with strict middleware ordering.
  * @param {ReturnType<typeof import('./bootstrap/index.js').buildContainer>} container
  */
 export function createApp(container) {
-  const { config, logger, metrics, pool, cache, identityControllers, checkDependencies } =
-    container;
+  const {
+    config,
+    logger,
+    metrics,
+    pool,
+    cache,
+    identityControllers,
+    customerControllers,
+    checkDependencies,
+  } = container;
   const app = express();
 
   app.disable('x-powered-by');
@@ -71,7 +80,7 @@ export function createApp(container) {
   const resolveTenant = createResolveTenantMiddleware({ pool, allowInactive: false });
   const resolveTenantAllowInactive = createResolveTenantMiddleware({ pool, allowInactive: true });
 
-  // 7. Mount v1 API routes (Phase 1: Identity — 25 APIs)
+  // 7. Mount v1 API routes (Phase 1: Identity — 25 APIs, Phase 2: Customers — 8 APIs)
   app.use('/api/v1', globalRateLimiter);
   app.use(
     '/api/v1',
@@ -81,6 +90,14 @@ export function createApp(container) {
       resolveTenantAllowInactive,
       authRateLimiter,
       controllers: identityControllers,
+    }),
+  );
+  app.use(
+    '/api/v1',
+    createCustomersRouter({
+      authenticate,
+      resolveTenant,
+      controllers: customerControllers,
     }),
   );
 

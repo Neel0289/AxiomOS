@@ -21,6 +21,12 @@ import { createRoleController } from '../modules/identity/roles-permissions/role
 import { createApiKeyRepository } from '../modules/identity/api-keys/api-key.repository.js';
 import { createApiKeyService } from '../modules/identity/api-keys/api-key.service.js';
 import { createApiKeyController } from '../modules/identity/api-keys/api-key.controller.js';
+import { createCustomerProfileRepository } from '../modules/customers/profiles/profile.repository.js';
+import { createCustomerProfileService } from '../modules/customers/profiles/profile.service.js';
+import { createCustomerProfileController } from '../modules/customers/profiles/profile.controller.js';
+import { createCustomerAddressRepository } from '../modules/customers/addresses/address.repository.js';
+import { createCustomerAddressService } from '../modules/customers/addresses/address.service.js';
+import { createCustomerAddressController } from '../modules/customers/addresses/address.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -117,6 +123,33 @@ export function buildContainer(overrides = {}) {
     apiKey: createApiKeyController(apiKeyService),
   };
 
+  // PII-safe structured audit recorder port (persisted to audit_logs table in Phase 9)
+  const auditRecorder = overrides.auditRecorder ?? {
+    record(event) {
+      logger.info({ audit: true, ...event }, 'Audit event recorded');
+    },
+  };
+
+  // Customers repositories & services (Phase 2 — 8 APIs)
+  const customerProfileRepo = createCustomerProfileRepository();
+  const customerAddressRepo = createCustomerAddressRepository();
+  const customerProfileService = createCustomerProfileService({
+    pool,
+    customerRepo: customerProfileRepo,
+    auditRecorder,
+  });
+  const customerAddressService = createCustomerAddressService({
+    pool,
+    customerRepo: customerProfileRepo,
+    addressRepo: customerAddressRepo,
+    auditRecorder,
+  });
+
+  const customerControllers = {
+    profile: createCustomerProfileController(customerProfileService),
+    address: createCustomerAddressController(customerAddressService),
+  };
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -136,7 +169,9 @@ export function buildContainer(overrides = {}) {
     cache,
     jobProducer,
     emailAdapter,
+    auditRecorder,
     identityControllers,
+    customerControllers,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

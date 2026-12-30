@@ -27,6 +27,7 @@ export const ErrorCodes = Object.freeze({
   API_KEY_INVALID: 'API_KEY_INVALID',
   API_KEY_REVOKED: 'API_KEY_REVOKED',
   PLATFORM_ADMIN_REQUIRED: 'PLATFORM_ADMIN_REQUIRED',
+  ADDRESS_IN_USE: 'ADDRESS_IN_USE',
 });
 
 /**
@@ -153,6 +154,7 @@ export const paginationQuerySchema = z
 export const TENANT_STATUSES = Object.freeze(['provisioning', 'active', 'suspended', 'archived']);
 export const USER_STATUSES = Object.freeze(['active', 'suspended', 'disabled']);
 export const MEMBERSHIP_STATUSES = Object.freeze(['active', 'suspended', 'removed']);
+export const CUSTOMER_STATUSES = Object.freeze(['active', 'inactive', 'blocked']);
 
 /**
  * Provisional permission code constants (NOT finalized production RBAC matrix — DEC-001).
@@ -167,4 +169,8 @@ export const ProvisionalPermissions = Object.freeze({
   ROLES_MANAGE: 'roles.manage',
   API_KEYS_READ: 'api_keys.read',
   API_KEYS_MANAGE: 'api_keys.manage',
+  CUSTOMERS_READ: 'customers.read',
+  CUSTOMERS_WRITE: 'customers.write',
+  CUSTOMER_ADDRESSES_READ: 'customer_addresses.read',
+  CUSTOMER_ADDRESSES_WRITE: 'customer_addresses.write',
 });

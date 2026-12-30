@@ -41,6 +41,8 @@ function createFakePlatformPool() {
       s.startsWith('CREATE SCHEMA') ||
       s.startsWith('CREATE TABLE') ||
       s.includes('CREATE TABLE IF NOT EXISTS tenant_metadata') ||
+      s.includes('CREATE TABLE IF NOT EXISTS customers') ||
+      s.includes('CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_email_lower') ||
       s.includes('schema_migrations')
     ) {
       if (s.startsWith('SELECT version, checksum')) return { rows: [], rowCount: 0 };
