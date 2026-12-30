@@ -79,6 +79,10 @@ const envSchema = z.object({
   EMAIL_PROVIDER: z.enum(['console', 'memory', 'smtp', 'disabled']).default('console'),
   EMAIL_FROM: z.string().default('noreply@example.com'),
 
+  PAYMENT_PROVIDER: z.enum(['sandbox', 'razorpay', 'stripe']).default('sandbox'),
+  PAYMENT_WEBHOOK_SECRET: z.string().default('sandbox-webhook-secret-change-in-production'),
+  IDEMPOTENCY_TTL_SECONDS: z.coerce.number().int().min(300).default(86400),
+
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   S3_ENDPOINT: z.string().optional().default(''),
   S3_REGION: z.string().default('us-east-1'),

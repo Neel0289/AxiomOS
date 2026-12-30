@@ -64,6 +64,10 @@ import { createSupplierController } from '../modules/inventory/suppliers/supplie
 import { createPurchaseOrderRepository } from '../modules/inventory/purchase-orders/purchase-order.repository.js';
 import { createPurchaseOrderService } from '../modules/inventory/purchase-orders/purchase-order.service.js';
 import { createPurchaseOrderController } from '../modules/inventory/purchase-orders/purchase-order.controller.js';
+import { createSandboxPaymentAdapter } from '../modules/payments/payment-provider.adapter.js';
+import { createPaymentsRepository } from '../modules/payments/payments.repository.js';
+import { createPaymentsService } from '../modules/payments/payments.service.js';
+import { createPaymentsController } from '../modules/payments/payments.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -301,6 +305,22 @@ export function buildContainer(overrides = {}) {
     ret: createReturnController(returnService),
   };
 
+  // Payments repository, sandbox adapter & controller (Phase 6 — 10 APIs)
+  const paymentProviderAdapter =
+    overrides.paymentProviderAdapter ??
+    createSandboxPaymentAdapter({ provider: config.PAYMENT_PROVIDER });
+  const paymentsRepo = createPaymentsRepository();
+  const paymentsService = createPaymentsService({
+    pool,
+    paymentsRepo,
+    orderRepo,
+    returnRepo,
+    providerAdapter: paymentProviderAdapter,
+    config,
+    auditRecorder,
+  });
+  const paymentsController = createPaymentsController(paymentsService);
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -326,6 +346,7 @@ export function buildContainer(overrides = {}) {
     catalogControllers,
     orderControllers,
     inventoryControllers,
+    paymentsController,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

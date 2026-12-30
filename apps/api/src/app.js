@@ -16,6 +16,7 @@ import { createCustomersRouter } from './modules/customers/customers.routes.js';
 import { createCatalogRouter } from './modules/catalog/catalog.routes.js';
 import { createOrdersRouter } from './modules/orders/orders.routes.js';
 import { createInventoryRouter } from './modules/inventory/inventory.routes.js';
+import { createPaymentsRouter } from './modules/payments/payments.routes.js';
 
 /**
  * Configure the Express application with strict middleware ordering.
@@ -33,6 +34,7 @@ export function createApp(container) {
     catalogControllers,
     orderControllers,
     inventoryControllers,
+    paymentsController,
     checkDependencies,
   } = container;
   const app = express();
@@ -60,8 +62,15 @@ export function createApp(container) {
     }),
   );
 
-  // 3. Body parsing (bounded)
-  app.use(express.json({ limit: config.BODY_LIMIT }));
+  // 3. Body parsing (bounded; preserves exact rawBody bytes for webhook signature verification)
+  app.use(
+    express.json({
+      limit: config.BODY_LIMIT,
+      verify(req, _res, buf) {
+        req.rawBody = buf;
+      },
+    }),
+  );
 
   // 4. Rate limiters
   const globalRateLimiter = createRateLimiter({
@@ -133,6 +142,15 @@ export function createApp(container) {
       authenticate,
       resolveTenant,
       controllers: inventoryControllers,
+    }),
+  );
+  app.use(
+    '/api/v1',
+    createPaymentsRouter({
+      authenticate,
+      resolveTenant,
+      resolvePublicTenant,
+      controller: paymentsController,
     }),
   );
 
