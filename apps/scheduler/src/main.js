@@ -2,6 +2,7 @@ import { loadConfig } from '@axiom/config';
 import { createJobProducer } from '@axiom/messaging';
 import { createLogger } from '@axiom/observability';
 import { registerSessionCleanupSchedule } from './schedules/session-cleanup.schedule.js';
+import { registerCartExpirySchedule } from './schedules/cart-expiry.schedule.js';
 
 const config = loadConfig();
 const logger = createLogger({ serviceName: 'axiom-os-scheduler', level: config.LOG_LEVEL });
@@ -14,6 +15,12 @@ const jobProducer = createJobProducer({
 await registerSessionCleanupSchedule({
   jobProducer,
   cronPattern: config.SESSION_CLEANUP_CRON,
+  logger,
+});
+
+await registerCartExpirySchedule({
+  jobProducer,
+  cronPattern: config.CART_EXPIRY_CRON,
   logger,
 });
 

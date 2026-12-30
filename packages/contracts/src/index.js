@@ -29,6 +29,11 @@ export const ErrorCodes = Object.freeze({
   PLATFORM_ADMIN_REQUIRED: 'PLATFORM_ADMIN_REQUIRED',
   ADDRESS_IN_USE: 'ADDRESS_IN_USE',
   PRICE_CONFLICT: 'PRICE_CONFLICT',
+  CART_EXPIRED: 'CART_EXPIRED',
+  CART_EMPTY: 'CART_EMPTY',
+  INVALID_STATE_TRANSITION: 'INVALID_STATE_TRANSITION',
+  SHIPPING_ADDRESS_REQUIRED: 'SHIPPING_ADDRESS_REQUIRED',
+  INVENTORY_RESERVATION_UNAVAILABLE: 'INVENTORY_RESERVATION_UNAVAILABLE',
 });
 
 /**
@@ -159,6 +164,31 @@ export const CUSTOMER_STATUSES = Object.freeze(['active', 'inactive', 'blocked']
 export const PRODUCT_TYPES = Object.freeze(['physical', 'digital']);
 export const PRODUCT_STATUSES = Object.freeze(['draft', 'active', 'archived']);
 export const DISCOUNT_TYPES = Object.freeze(['fixed', 'percentage']);
+export const CART_STATUSES = Object.freeze(['active', 'checked_out', 'expired', 'abandoned']);
+export const ORDER_STATUSES = Object.freeze([
+  'pending',
+  'confirmed',
+  'processing',
+  'shipped',
+  'delivered',
+  'cancelled',
+]);
+export const SHIPMENT_STATUSES = Object.freeze([
+  'pending',
+  'packed',
+  'in_transit',
+  'delivered',
+  'failed',
+  'cancelled',
+]);
+export const RETURN_STATUSES = Object.freeze([
+  'requested',
+  'approved',
+  'rejected',
+  'received',
+  'refunded',
+  'cancelled',
+]);
 
 /**
  * Exact non-negative decimal money string schema (e.g. "499.00").
@@ -187,36 +217,35 @@ export function formatDecimalMoney(value) {
   return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
 }
 
-export const currencyCodeSchema = z
-  .string()
-  .trim()
-  .transform((val) => val.toUpperCase())
-  .refine((val) => /^[A-Z]{3}$/.test(val), {
-    message: 'currency must be a 3-letter ISO-4217 currency code (e.g. INR, USD)',
-  });
-
 /**
- * Exact non-negative decimal money string schema (e.g. "499.00").
- * Avoids JavaScript binary floating-point arithmetic for authoritative money values.
- */
-export const decimalMoneySchema = z
-  .string()
-  .trim()
-  .regex(/^\d{1,16}(\.\d{1,2})?$/, 'Must be a valid non-negative decimal string with up to 2 decimals')
-  .transform((val) => {
-    const [whole, frac = ''] = val.split('.');
-    return `${whole.replace(/^0+(?=\d)/, '')}.${frac.padEnd(2, '0')}`;
-  });
-
-/**
- * Format a numeric/string DB money column as a canonical 2-decimal string without float math.
+ * Convert a canonical decimal money string (e.g. "499.50") to exact BigInt minor units (49950n).
+ * Strictly avoids JavaScript floating-point arithmetic.
  * @param {string | number} value
+ * @returns {bigint}
+ */
+export function toMinorUnits(value) {
+  const raw = String(value).trim();
+  if (!/^-?\d+(\.\d{1,2})?$/.test(raw)) {
+    throw new Error(`Invalid decimal money value: ${raw}`);
+  }
+  const neg = raw.startsWith('-');
+  const abs = neg ? raw.slice(1) : raw;
+  const [whole, frac = ''] = abs.split('.');
+  const minor = BigInt(whole) * 100n + BigInt(frac.padEnd(2, '0'));
+  return neg ? -minor : minor;
+}
+
+/**
+ * Convert BigInt minor units (e.g. 49950n) back to a canonical 2-decimal string ("499.50").
+ * @param {bigint} minorUnits
  * @returns {string}
  */
-export function formatDecimalMoney(value) {
-  const raw = String(value).trim();
-  const [whole, frac = ''] = raw.split('.');
-  return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
+export function fromMinorUnits(minorUnits) {
+  const neg = minorUnits < 0n;
+  const abs = neg ? -minorUnits : minorUnits;
+  const whole = abs / 100n;
+  const frac = (abs % 100n).toString().padStart(2, '0');
+  return `${neg ? '-' : ''}${whole}.${frac}`;
 }
 
 export const currencyCodeSchema = z
@@ -248,4 +277,12 @@ export const ProvisionalPermissions = Object.freeze({
   DISCOUNTS_READ: 'discounts.read',
   DISCOUNTS_WRITE: 'discounts.write',
   REVIEWS_WRITE: 'reviews.write',
+  CARTS_WRITE: 'carts.write',
+  ORDERS_READ: 'orders.read',
+  ORDERS_WRITE: 'orders.write',
+  SHIPMENTS_READ: 'shipments.read',
+  SHIPMENTS_WRITE: 'shipments.write',
+  RETURNS_READ: 'returns.read',
+  RETURNS_WRITE: 'returns.write',
+  RETURNS_DECIDE: 'returns.decide',
 });

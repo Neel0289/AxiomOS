@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 export const QueueNames = Object.freeze({
   IDENTITY: 'identity-tasks',
+  ORDERS: 'orders-tasks',
   NOTIFICATIONS: 'notifications',
   OUTBOX: 'outbox-publisher',
   MAINTENANCE: 'maintenance',
@@ -15,6 +16,7 @@ export const JobNames = Object.freeze({
   SEND_INVITATION_EMAIL: 'identity.invitation.send',
   PROVISION_TENANT_SCHEMA: 'identity.tenant.provision',
   CLEANUP_EXPIRED_SESSIONS: 'identity.sessions.cleanup',
+  CLEANUP_EXPIRED_CARTS: 'orders.carts.expire',
   OUTBOX_POLL: 'operations.outbox.poll',
 });
 

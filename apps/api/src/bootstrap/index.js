@@ -40,6 +40,18 @@ import { createDiscountController } from '../modules/catalog/discounts/discount.
 import { createReviewRepository } from '../modules/catalog/reviews/review.repository.js';
 import { createReviewService } from '../modules/catalog/reviews/review.service.js';
 import { createReviewController } from '../modules/catalog/reviews/review.controller.js';
+import { createCartRepository } from '../modules/orders/carts/cart.repository.js';
+import { createCartService } from '../modules/orders/carts/cart.service.js';
+import { createCartController } from '../modules/orders/carts/cart.controller.js';
+import { createOrderRepository } from '../modules/orders/orders/order.repository.js';
+import { createOrderService } from '../modules/orders/orders/order.service.js';
+import { createOrderController } from '../modules/orders/orders/order.controller.js';
+import { createShipmentRepository } from '../modules/orders/shipments/shipment.repository.js';
+import { createShipmentService } from '../modules/orders/shipments/shipment.service.js';
+import { createShipmentController } from '../modules/orders/shipments/shipment.controller.js';
+import { createReturnRepository } from '../modules/orders/returns/return.repository.js';
+import { createReturnService } from '../modules/orders/returns/return.service.js';
+import { createReturnController } from '../modules/orders/returns/return.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -205,6 +217,60 @@ export function buildContainer(overrides = {}) {
     review: createReviewController(reviewService),
   };
 
+  // Inventory reservation port boundary (Phase 5 provides real locking implementation).
+  // When absent, physical/mixed checkout explicitly returns 503 rather than faking stock guarantees.
+  const inventoryPort = overrides.inventoryPort ?? {
+    isAvailable: false,
+    async reserveForOrderItems() {
+      throw new Error('Inventory reservation service is not enabled (pending Phase 5)');
+    },
+    async releaseForOrder() {},
+  };
+
+  // Orders repositories & services (Phase 4 — 15 APIs)
+  const cartRepo = createCartRepository();
+  const orderRepo = createOrderRepository();
+  const shipmentRepo = createShipmentRepository();
+  const returnRepo = createReturnRepository();
+
+  const cartService = createCartService({
+    pool,
+    cartRepo,
+    orderRepo,
+    customerRepo: customerProfileRepo,
+    addressRepo: customerAddressRepo,
+    discountRepo,
+    inventoryPort,
+    config,
+    auditRecorder,
+  });
+  const orderService = createOrderService({
+    pool,
+    orderRepo,
+    shipmentRepo,
+    inventoryPort,
+    auditRecorder,
+  });
+  const shipmentService = createShipmentService({
+    pool,
+    orderRepo,
+    shipmentRepo,
+    auditRecorder,
+  });
+  const returnService = createReturnService({
+    pool,
+    orderRepo,
+    returnRepo,
+    auditRecorder,
+  });
+
+  const orderControllers = {
+    cart: createCartController(cartService),
+    order: createOrderController(orderService),
+    shipment: createShipmentController(shipmentService),
+    ret: createReturnController(returnService),
+  };
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -228,6 +294,7 @@ export function buildContainer(overrides = {}) {
     identityControllers,
     customerControllers,
     catalogControllers,
+    orderControllers,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

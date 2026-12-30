@@ -14,6 +14,7 @@ import { createHealthRouter } from './health/health.routes.js';
 import { createIdentityRouter } from './modules/identity/identity.routes.js';
 import { createCustomersRouter } from './modules/customers/customers.routes.js';
 import { createCatalogRouter } from './modules/catalog/catalog.routes.js';
+import { createOrdersRouter } from './modules/orders/orders.routes.js';
 
 /**
  * Configure the Express application with strict middleware ordering.
@@ -29,6 +30,7 @@ export function createApp(container) {
     identityControllers,
     customerControllers,
     catalogControllers,
+    orderControllers,
     checkDependencies,
   } = container;
   const app = express();
@@ -113,6 +115,14 @@ export function createApp(container) {
       resolveTenant,
       resolvePublicTenant,
       controllers: catalogControllers,
+    }),
+  );
+  app.use(
+    '/api/v1',
+    createOrdersRouter({
+      authenticate,
+      resolveTenant,
+      controllers: orderControllers,
     }),
   );
 

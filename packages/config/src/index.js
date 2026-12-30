@@ -70,6 +70,8 @@ const envSchema = z.object({
   WORKER_JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
   WORKER_JOB_BACKOFF_MS: z.coerce.number().int().min(100).default(2000),
   SESSION_CLEANUP_CRON: z.string().min(5).default('0 * * * *'),
+  CART_EXPIRY_TTL_SECONDS: z.coerce.number().int().min(60).default(86400),
+  CART_EXPIRY_CRON: z.string().min(5).default('*/30 * * * *'),
   OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(500).default(5000),
 
   EMAIL_PROVIDER: z.enum(['console', 'memory', 'smtp', 'disabled']).default('console'),
