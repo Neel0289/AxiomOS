@@ -1,6 +1,6 @@
 import { createCacheClient } from '@axiom/cache';
 import { loadConfig } from '@axiom/config';
-import { checkDatabaseHealth, createPool } from '@axiom/database';
+import { checkDatabaseHealth, createPool, withTenantTransaction } from '@axiom/database';
 import { createJobProducer } from '@axiom/messaging';
 import { createLogger, createMetricsRegistry, initTracing } from '@axiom/observability';
 import { createAuthRepository } from '../modules/identity/auth/auth.repository.js';
@@ -74,6 +74,9 @@ import { createLedgerController } from '../modules/ledger/ledger.controller.js';
 import { createBillingRepository } from '../modules/billing/billing.repository.js';
 import { createBillingService } from '../modules/billing/billing.service.js';
 import { createBillingController } from '../modules/billing/billing.controller.js';
+import { createOperationsRepository } from '../modules/operations/operations.repository.js';
+import { createOperationsService } from '../modules/operations/operations.service.js';
+import { createOperationsController } from '../modules/operations/operations.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -170,10 +173,31 @@ export function buildContainer(overrides = {}) {
     apiKey: createApiKeyController(apiKeyService),
   };
 
-  // PII-safe structured audit recorder port (persisted to audit_logs table in Phase 9)
+  // Operations repository (instantiated early so auditRecorder can persist into audit_logs)
+  const operationsRepo = createOperationsRepository();
+
+  // PII-safe structured audit recorder port (persists to tenant audit_logs when table exists)
   const auditRecorder = overrides.auditRecorder ?? {
     record(event) {
       logger.info({ audit: true, ...event }, 'Audit event recorded');
+      if (event.tenant_schema && pool?.connect) {
+        withTenantTransaction(pool, event.tenant_schema, (client) =>
+          operationsRepo.insertAuditLogIfPresent(client, {
+            actorUserId: event.actor_user_id ?? null,
+            actorType: event.actor_type ?? 'user',
+            action: event.action,
+            resourceType: event.resource_type,
+            resourceId: event.resource_id ?? null,
+            requestId: event.request_id ?? null,
+            metadata: event.metadata ?? {},
+          }),
+        ).catch((err) => {
+          logger.warn(
+            { err: err instanceof Error ? err.message : String(err), action: event.action },
+            'Failed to persist audit_logs row (structured log emitted)',
+          );
+        });
+      }
     },
   };
 
@@ -349,6 +373,15 @@ export function buildContainer(overrides = {}) {
   });
   const billingController = createBillingController(billingService);
 
+  // Operations service & controller (Phase 9 — AX-132..AX-150; AX-151..AX-153 in health router)
+  const operationsService = createOperationsService({
+    pool,
+    operationsRepo,
+    config,
+    auditRecorder,
+  });
+  const operationsController = createOperationsController(operationsService);
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -377,6 +410,7 @@ export function buildContainer(overrides = {}) {
     paymentsController,
     ledgerController,
     billingController,
+    operationsController,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

@@ -45,6 +45,9 @@ export const ErrorCodes = Object.freeze({
   ACCOUNT_INACTIVE: 'ACCOUNT_INACTIVE',
   ALLOCATION_EXCEEDS_BALANCE: 'ALLOCATION_EXCEEDS_BALANCE',
   CREDIT_LIMIT_EXCEEDED: 'CREDIT_LIMIT_EXCEEDED',
+  SSRF_BLOCKED: 'SSRF_BLOCKED',
+  INVALID_UPLOAD: 'INVALID_UPLOAD',
+  SELF_APPROVAL_FORBIDDEN: 'SELF_APPROVAL_FORBIDDEN',
 });
 
 /**
@@ -326,4 +329,18 @@ export const ProvisionalPermissions = Object.freeze({
   BILLING_READ: 'billing.read',
   BILLING_WRITE: 'billing.write',
   RECONCILIATION_RUN: 'reconciliation.run',
+  APPROVALS_READ: 'approvals.read',
+  APPROVALS_REQUEST: 'approvals.request',
+  APPROVALS_DECIDE: 'approvals.decide',
+  AUDIT_READ: 'audit.read',
+  NOTIFICATIONS_READ: 'notifications.read',
+  NOTIFICATIONS_MANAGE: 'notifications.manage',
+  WEBHOOKS_READ: 'webhooks.read',
+  WEBHOOKS_MANAGE: 'webhooks.manage',
+  FILES_UPLOAD: 'files.upload',
+  FILES_READ: 'files.read',
+  INTEGRATIONS_READ: 'integrations.read',
+  INTEGRATIONS_MANAGE: 'integrations.manage',
+  RISK_ALERTS_READ: 'risk_alerts.read',
+  RISK_ALERTS_RESOLVE: 'risk_alerts.resolve',
 });

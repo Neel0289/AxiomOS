@@ -420,7 +420,7 @@ test('0008_billing.sql defines all 10 Module 06 tables and key integrity constra
 
 test('Phase 8 Billing APIs (AX-117..AX-131): invoices, allocations, credit notes, bills & reconciliation', async () => {
   const env = buildTestEnv();
-  const config = loadConfig(env);
+  const config = loadConfig(env, { loadDotenv: false });
   const pool = createBillingMockPool();
   const auditEvents = [];
   const container = buildContainer({
@@ -433,13 +433,8 @@ test('Phase 8 Billing APIs (AX-117..AX-131): invoices, allocations, credit notes
   const app = createApp(container);
   const server = await startTestServer(app);
 
-  const token = await signAccessToken({ userId: pool.userId, sessionId: randomUUID() }, config);
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    'X-Tenant-Id': pool.tenantId,
-    'Content-Type': 'application/json',
-  };
-
+  let token;
+  let headers;
   async function req(method, path, body, customHeaders = headers) {
     const res = await fetch(`${server.baseUrl}${path}`, {
       method,
@@ -451,6 +446,20 @@ test('Phase 8 Billing APIs (AX-117..AX-131): invoices, allocations, credit notes
   }
 
   try {
+    token = await signAccessToken({
+      sub: pool.userId,
+      email: 'billing@acme.test',
+      sid: randomUUID(),
+      secret: config.JWT_ACCESS_SECRET,
+      issuer: config.JWT_ISSUER,
+      audience: config.JWT_AUDIENCE,
+      ttlSeconds: 600,
+    });
+    headers = {
+      Authorization: `Bearer ${token}`,
+      'X-Tenant-Id': pool.tenantId,
+      'Content-Type': 'application/json',
+    };
     // Unauthorized without token
     const unauth = await req('GET', '/api/v1/invoices', undefined, {
       'X-Tenant-Id': pool.tenantId,

@@ -4,6 +4,7 @@ import { createLogger } from '@axiom/observability';
 import { registerSessionCleanupSchedule } from './schedules/session-cleanup.schedule.js';
 import { registerCartExpirySchedule } from './schedules/cart-expiry.schedule.js';
 import { registerReservationExpirySchedule } from './schedules/reservation-expiry.schedule.js';
+import { registerOutboxPollSchedule } from './schedules/outbox-poll.schedule.js';
 
 const config = loadConfig();
 const logger = createLogger({ serviceName: 'axiom-os-scheduler', level: config.LOG_LEVEL });
@@ -28,6 +29,11 @@ await registerCartExpirySchedule({
 await registerReservationExpirySchedule({
   jobProducer,
   cronPattern: config.RESERVATION_EXPIRY_CRON,
+  logger,
+});
+
+await registerOutboxPollSchedule({
+  jobProducer,
   logger,
 });
 

@@ -48,6 +48,7 @@ function createFakePlatformPool() {
       s.includes('CREATE TABLE IF NOT EXISTS idempotency_records') ||
       s.includes('CREATE TABLE IF NOT EXISTS financial_accounts') ||
       s.includes('CREATE TABLE IF NOT EXISTS invoices') ||
+      s.includes('CREATE TABLE IF NOT EXISTS approval_requests') ||
       s.includes('CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_email_lower') ||
       s.includes('schema_migrations')
     ) {

@@ -84,6 +84,7 @@ export async function startTestServer(app) {
         close: () =>
           new Promise((res) => {
             server.close(() => res());
+            server.closeAllConnections?.();
           }),
       });
     });
