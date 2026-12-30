@@ -40,6 +40,9 @@ export const ErrorCodes = Object.freeze({
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
   REFUND_LIMIT_EXCEEDED: 'REFUND_LIMIT_EXCEEDED',
   INVALID_WEBHOOK_SIGNATURE: 'INVALID_WEBHOOK_SIGNATURE',
+  JOURNAL_UNBALANCED: 'JOURNAL_UNBALANCED',
+  PERIOD_CLOSED: 'PERIOD_CLOSED',
+  ACCOUNT_INACTIVE: 'ACCOUNT_INACTIVE',
 });
 
 /**
@@ -203,6 +206,14 @@ export const PURCHASE_ORDER_STATUSES = Object.freeze([
   'received',
   'cancelled',
 ]);
+export const ACCOUNT_TYPES = Object.freeze(['asset', 'liability', 'equity', 'revenue', 'expense']);
+export const ACCOUNT_TYPES = Object.freeze([
+  'asset',
+  'liability',
+  'equity',
+  'revenue',
+  'expense',
+]);
 export const RESERVATION_STATUSES = Object.freeze(['active', 'fulfilled', 'released', 'expired']);
 
 /**
@@ -313,4 +324,8 @@ export const ProvisionalPermissions = Object.freeze({
   PAYMENTS_WRITE: 'payments.write',
   REFUNDS_WRITE: 'refunds.write',
   SETTLEMENTS_READ: 'settlements.read',
+  LEDGER_READ: 'ledger.read',
+  LEDGER_WRITE: 'ledger.write',
+  LEDGER_POST: 'ledger.post',
+  REPORTS_READ: 'reports.read',
 });

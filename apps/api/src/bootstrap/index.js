@@ -68,6 +68,9 @@ import { createSandboxPaymentAdapter } from '../modules/payments/payment-provide
 import { createPaymentsRepository } from '../modules/payments/payments.repository.js';
 import { createPaymentsService } from '../modules/payments/payments.service.js';
 import { createPaymentsController } from '../modules/payments/payments.controller.js';
+import { createLedgerRepository } from '../modules/ledger/ledger.repository.js';
+import { createLedgerService } from '../modules/ledger/ledger.service.js';
+import { createLedgerController } from '../modules/ledger/ledger.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -321,6 +324,16 @@ export function buildContainer(overrides = {}) {
   });
   const paymentsController = createPaymentsController(paymentsService);
 
+  // Ledger repository, service & controller (Phase 7 — 27 APIs)
+  const ledgerRepo = createLedgerRepository();
+  const ledgerService = createLedgerService({
+    pool,
+    ledgerRepo,
+    supplierRepo,
+    auditRecorder,
+  });
+  const ledgerController = createLedgerController(ledgerService);
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -347,6 +360,7 @@ export function buildContainer(overrides = {}) {
     orderControllers,
     inventoryControllers,
     paymentsController,
+    ledgerController,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

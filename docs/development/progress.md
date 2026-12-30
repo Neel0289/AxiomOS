@@ -1,8 +1,8 @@
 # Axiom OS — Nine-Phase Development Progress
 
 Last updated: 2026-12-30
-Current phase: **Phase 6 — Payments (complete with sandbox adapter; awaiting approval for Phase 7)**
-Next approval gate: **Explicit user approval required before starting Phase 7 — Ledger (27 APIs)**
+Current phase: **Phase 7 — Ledger (complete; awaiting approval for Phase 8)**
+Next approval gate: **Explicit user approval required before starting Phase 8 — Billing (15 APIs)**
 
 | Phase     | Module     |    APIs | Status                                                 | Report                                                       |
 | --------- | ---------- | ------: | ------------------------------------------------------ | ------------------------------------------------------------ |
@@ -12,7 +12,7 @@ Next approval gate: **Explicit user approval required before starting Phase 7 �
 | 4         | Orders     |      15 | Complete (physical checkout unblocked by Phase 5)      | [phase-04-orders.md](./phase-reports/phase-04-orders.md)     |
 | 5         | Inventory  |      16 | Complete (mock-DB tested; live PG integration pending) | [phase-05-inventory.md](./phase-reports/phase-05-inventory.md) |
 | 6         | Payments   |      10 | Complete (sandbox adapter; live PG integration pending) | [phase-06-payments.md](./phase-reports/phase-06-payments.md)   |
-| 7         | Ledger     |      27 | Not started                                            | Pending                                                      |
+| 7         | Ledger     |      27 | Complete (mock-DB tested; live PG integration pending) | [phase-07-ledger.md](./phase-reports/phase-07-ledger.md)       |
 | 8         | Billing    |      15 | Not started                                            | Pending                                                      |
 | 9         | Operations |      22 | Not started                                            | Pending                                                      |
 | **Total** |            | **153** |                                                        |                                                              |

@@ -17,6 +17,7 @@ import { createCatalogRouter } from './modules/catalog/catalog.routes.js';
 import { createOrdersRouter } from './modules/orders/orders.routes.js';
 import { createInventoryRouter } from './modules/inventory/inventory.routes.js';
 import { createPaymentsRouter } from './modules/payments/payments.routes.js';
+import { createLedgerRouter } from './modules/ledger/ledger.routes.js';
 
 /**
  * Configure the Express application with strict middleware ordering.
@@ -35,6 +36,7 @@ export function createApp(container) {
     orderControllers,
     inventoryControllers,
     paymentsController,
+    ledgerController,
     checkDependencies,
   } = container;
   const app = express();
@@ -151,6 +153,14 @@ export function createApp(container) {
       resolveTenant,
       resolvePublicTenant,
       controller: paymentsController,
+    }),
+  );
+  app.use(
+    '/api/v1',
+    createLedgerRouter({
+      authenticate,
+      resolveTenant,
+      controller: ledgerController,
     }),
   );
 
