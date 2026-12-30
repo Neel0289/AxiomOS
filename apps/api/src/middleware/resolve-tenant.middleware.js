@@ -104,3 +104,38 @@ export function createResolveTenantMiddleware({ pool, allowInactive = false }) {
     return next();
   };
 }
+
+/**
+ * Resolves an ACTIVE tenant strictly from `platform.tenants` for public storefront read routes
+ * (e.g., Catalog GET /categories, GET /products, GET /products/:id/reviews).
+ * Accepts tenant UUID via `X-Tenant-ID` header or `tenant_id` query param.
+ * Never exposes `schema_name` and never trusts caller strings as SQL identifiers.
+ * @param {{ pool: import('pg').Pool }} deps
+ */
+export function createResolvePublicTenantMiddleware({ pool }) {
+  return async function resolvePublicTenant(req, _res, next) {
+    const candidateId = req.headers['x-tenant-id'] || req.query?.tenant_id;
+    const parsedId = uuidSchema.safeParse(candidateId);
+    if (!parsedId.success) {
+      return next(new ValidationError('A valid canonical tenant UUID is required (X-Tenant-ID)'));
+    }
+
+    const tenantRes = await pool.query(
+      `SELECT id, slug, schema_name, business_name, status, created_at
+       FROM platform.tenants
+       WHERE id = $1 AND status = 'active'
+       LIMIT 1`,
+      [parsedId.data],
+    );
+    const tenant = tenantRes.rows[0];
+    if (!tenant) {
+      return next(new NotFoundError('Tenant not found'));
+    }
+
+    req.tenant = {
+      ...tenant,
+      schema_name: assertValidTenantSchemaName(tenant.schema_name),
+    };
+    return next();
+  };
+}

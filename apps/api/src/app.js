@@ -3,13 +3,17 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createRequestContextMiddleware } from './middleware/request-context.middleware.js';
 import { createAuthenticateMiddleware } from './middleware/authenticate.middleware.js';
-import { createResolveTenantMiddleware } from './middleware/resolve-tenant.middleware.js';
+import {
+  createResolvePublicTenantMiddleware,
+  createResolveTenantMiddleware,
+} from './middleware/resolve-tenant.middleware.js';
 import { createRateLimiter } from './middleware/rate-limit.middleware.js';
 import { notFoundMiddleware } from './middleware/not-found.middleware.js';
 import { errorHandlerMiddleware } from './middleware/error-handler.middleware.js';
 import { createHealthRouter } from './health/health.routes.js';
 import { createIdentityRouter } from './modules/identity/identity.routes.js';
 import { createCustomersRouter } from './modules/customers/customers.routes.js';
+import { createCatalogRouter } from './modules/catalog/catalog.routes.js';
 
 /**
  * Configure the Express application with strict middleware ordering.
@@ -24,6 +28,7 @@ export function createApp(container) {
     cache,
     identityControllers,
     customerControllers,
+    catalogControllers,
     checkDependencies,
   } = container;
   const app = express();
@@ -79,6 +84,7 @@ export function createApp(container) {
   const authenticate = createAuthenticateMiddleware({ config, pool });
   const resolveTenant = createResolveTenantMiddleware({ pool, allowInactive: false });
   const resolveTenantAllowInactive = createResolveTenantMiddleware({ pool, allowInactive: true });
+  const resolvePublicTenant = createResolvePublicTenantMiddleware({ pool });
 
   // 7. Mount v1 API routes (Phase 1: Identity — 25 APIs, Phase 2: Customers — 8 APIs)
   app.use('/api/v1', globalRateLimiter);
@@ -98,6 +104,15 @@ export function createApp(container) {
       authenticate,
       resolveTenant,
       controllers: customerControllers,
+    }),
+  );
+  app.use(
+    '/api/v1',
+    createCatalogRouter({
+      authenticate,
+      resolveTenant,
+      resolvePublicTenant,
+      controllers: catalogControllers,
     }),
   );
 

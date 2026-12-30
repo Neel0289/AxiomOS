@@ -27,6 +27,19 @@ import { createCustomerProfileController } from '../modules/customers/profiles/p
 import { createCustomerAddressRepository } from '../modules/customers/addresses/address.repository.js';
 import { createCustomerAddressService } from '../modules/customers/addresses/address.service.js';
 import { createCustomerAddressController } from '../modules/customers/addresses/address.controller.js';
+import { createCatalogCache } from '../modules/catalog/catalog.cache.js';
+import { createCategoryRepository } from '../modules/catalog/categories/category.repository.js';
+import { createCategoryService } from '../modules/catalog/categories/category.service.js';
+import { createCategoryController } from '../modules/catalog/categories/category.controller.js';
+import { createProductRepository } from '../modules/catalog/products/product.repository.js';
+import { createProductService } from '../modules/catalog/products/product.service.js';
+import { createProductController } from '../modules/catalog/products/product.controller.js';
+import { createDiscountRepository } from '../modules/catalog/discounts/discount.repository.js';
+import { createDiscountService } from '../modules/catalog/discounts/discount.service.js';
+import { createDiscountController } from '../modules/catalog/discounts/discount.controller.js';
+import { createReviewRepository } from '../modules/catalog/reviews/review.repository.js';
+import { createReviewService } from '../modules/catalog/reviews/review.service.js';
+import { createReviewController } from '../modules/catalog/reviews/review.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -150,6 +163,48 @@ export function buildContainer(overrides = {}) {
     address: createCustomerAddressController(customerAddressService),
   };
 
+  // Catalog repositories, cache & services (Phase 3 — 15 APIs)
+  const catalogCache = createCatalogCache(cache, {
+    ttlSeconds: Math.min(config.REDIS_CACHE_DEFAULT_TTL_SECONDS, 60),
+  });
+  const categoryRepo = createCategoryRepository();
+  const productRepo = createProductRepository();
+  const discountRepo = createDiscountRepository();
+  const reviewRepo = createReviewRepository();
+
+  const categoryService = createCategoryService({
+    pool,
+    categoryRepo,
+    catalogCache,
+    auditRecorder,
+  });
+  const productService = createProductService({
+    pool,
+    productRepo,
+    categoryRepo,
+    catalogCache,
+    auditRecorder,
+  });
+  const discountService = createDiscountService({
+    pool,
+    discountRepo,
+    auditRecorder,
+  });
+  const reviewService = createReviewService({
+    pool,
+    reviewRepo,
+    productRepo,
+    customerRepo: customerProfileRepo,
+    auditRecorder,
+  });
+
+  const catalogControllers = {
+    category: createCategoryController(categoryService),
+    product: createProductController(productService),
+    discount: createDiscountController(discountService),
+    review: createReviewController(reviewService),
+  };
+
   async function checkDependencies() {
     const [database, redisCache, redisQueue] = await Promise.all([
       checkDatabaseHealth(pool),
@@ -172,6 +227,7 @@ export function buildContainer(overrides = {}) {
     auditRecorder,
     identityControllers,
     customerControllers,
+    catalogControllers,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({

@@ -28,6 +28,7 @@ export const ErrorCodes = Object.freeze({
   API_KEY_REVOKED: 'API_KEY_REVOKED',
   PLATFORM_ADMIN_REQUIRED: 'PLATFORM_ADMIN_REQUIRED',
   ADDRESS_IN_USE: 'ADDRESS_IN_USE',
+  PRICE_CONFLICT: 'PRICE_CONFLICT',
 });
 
 /**
@@ -155,6 +156,76 @@ export const TENANT_STATUSES = Object.freeze(['provisioning', 'active', 'suspend
 export const USER_STATUSES = Object.freeze(['active', 'suspended', 'disabled']);
 export const MEMBERSHIP_STATUSES = Object.freeze(['active', 'suspended', 'removed']);
 export const CUSTOMER_STATUSES = Object.freeze(['active', 'inactive', 'blocked']);
+export const PRODUCT_TYPES = Object.freeze(['physical', 'digital']);
+export const PRODUCT_STATUSES = Object.freeze(['draft', 'active', 'archived']);
+export const DISCOUNT_TYPES = Object.freeze(['fixed', 'percentage']);
+
+/**
+ * Exact non-negative decimal money string schema (e.g. "499.00").
+ * Avoids JavaScript binary floating-point arithmetic for authoritative money values.
+ */
+export const decimalMoneySchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\d{1,16}(\.\d{1,2})?$/,
+    'Must be a valid non-negative decimal string with up to 2 decimals',
+  )
+  .transform((val) => {
+    const [whole, frac = ''] = val.split('.');
+    return `${whole.replace(/^0+(?=\d)/, '')}.${frac.padEnd(2, '0')}`;
+  });
+
+/**
+ * Format a numeric/string DB money column as a canonical 2-decimal string without float math.
+ * @param {string | number} value
+ * @returns {string}
+ */
+export function formatDecimalMoney(value) {
+  const raw = String(value).trim();
+  const [whole, frac = ''] = raw.split('.');
+  return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
+}
+
+export const currencyCodeSchema = z
+  .string()
+  .trim()
+  .transform((val) => val.toUpperCase())
+  .refine((val) => /^[A-Z]{3}$/.test(val), {
+    message: 'currency must be a 3-letter ISO-4217 currency code (e.g. INR, USD)',
+  });
+
+/**
+ * Exact non-negative decimal money string schema (e.g. "499.00").
+ * Avoids JavaScript binary floating-point arithmetic for authoritative money values.
+ */
+export const decimalMoneySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,16}(\.\d{1,2})?$/, 'Must be a valid non-negative decimal string with up to 2 decimals')
+  .transform((val) => {
+    const [whole, frac = ''] = val.split('.');
+    return `${whole.replace(/^0+(?=\d)/, '')}.${frac.padEnd(2, '0')}`;
+  });
+
+/**
+ * Format a numeric/string DB money column as a canonical 2-decimal string without float math.
+ * @param {string | number} value
+ * @returns {string}
+ */
+export function formatDecimalMoney(value) {
+  const raw = String(value).trim();
+  const [whole, frac = ''] = raw.split('.');
+  return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
+}
+
+export const currencyCodeSchema = z
+  .string()
+  .trim()
+  .transform((val) => val.toUpperCase())
+  .refine((val) => /^[A-Z]{3}$/.test(val), {
+    message: 'currency must be a 3-letter ISO-4217 currency code (e.g. INR, USD)',
+  });
 
 /**
  * Provisional permission code constants (NOT finalized production RBAC matrix — DEC-001).
@@ -173,4 +244,8 @@ export const ProvisionalPermissions = Object.freeze({
   CUSTOMERS_WRITE: 'customers.write',
   CUSTOMER_ADDRESSES_READ: 'customer_addresses.read',
   CUSTOMER_ADDRESSES_WRITE: 'customer_addresses.write',
+  CATALOG_WRITE: 'catalog.write',
+  DISCOUNTS_READ: 'discounts.read',
+  DISCOUNTS_WRITE: 'discounts.write',
+  REVIEWS_WRITE: 'reviews.write',
 });
