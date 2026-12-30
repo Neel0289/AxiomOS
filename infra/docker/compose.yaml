@@ -1,0 +1,134 @@
+name: axiom-os
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: axiom_os
+      POSTGRES_USER: axiom
+      POSTGRES_PASSWORD: axiom_dev_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U axiom -d axiom_os']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - axiom_internal
+    ports:
+      - '127.0.0.1:5432:5432'
+
+  redis-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    volumes:
+      - ../redis/cache.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_cache_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - axiom_internal
+    ports:
+      - '127.0.0.1:6379:6379'
+
+  redis-queue:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    volumes:
+      - ../redis/queue.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_queue_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - axiom_internal
+    ports:
+      - '127.0.0.1:6380:6379'
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../.env.example
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://axiom:axiom_dev_password@postgres:5432/axiom_os
+      REDIS_CACHE_URL: redis://redis-cache:6379
+      REDIS_QUEUE_URL: redis://redis-queue:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+    networks:
+      - axiom_internal
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../.env.example
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://axiom:axiom_dev_password@postgres:5432/axiom_os
+      REDIS_QUEUE_URL: redis://redis-queue:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+    networks:
+      - axiom_internal
+
+  scheduler:
+    build:
+      context: ../..
+      dockerfile: apps/scheduler/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../.env.example
+    environment:
+      NODE_ENV: development
+      REDIS_QUEUE_URL: redis://redis-queue:6379
+    depends_on:
+      redis-queue:
+        condition: service_healthy
+    networks:
+      - axiom_internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
+    networks:
+      - axiom_internal
+
+networks:
+  axiom_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_cache_data:
+  redis_queue_data:

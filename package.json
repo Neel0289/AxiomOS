@@ -1,0 +1,42 @@
+{
+  "name": "axiom-os",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Axiom OS — Production-oriented multi-tenant commerce and financial operations platform (Modular Monolith, JavaScript ESM)",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "pnpm --filter @axiom/api dev",
+    "dev:worker": "pnpm --filter @axiom/worker dev",
+    "dev:scheduler": "pnpm --filter @axiom/scheduler dev",
+    "start": "pnpm --filter @axiom/api start",
+    "start:worker": "pnpm --filter @axiom/worker start",
+    "start:scheduler": "pnpm --filter @axiom/scheduler start",
+    "test": "node --test apps/*/test/*.test.js apps/*/src/**/*.test.js packages/*/test/*.test.js tests/**/*.test.js",
+    "test:unit": "node --test apps/api/src/**/*.test.js packages/*/test/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "test:security": "node --test tests/security/*.test.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate:platform": "node scripts/db/migrate-platform.js",
+    "db:migrate:tenant": "node scripts/db/migrate-tenant.js",
+    "db:seed:dev": "node scripts/db/seed-dev.js",
+    "infra:up": "docker compose -f infra/docker/compose.yaml up -d",
+    "infra:down": "docker compose -f infra/docker/compose.yaml down",
+    "infra:obs:up": "docker compose -f infra/docker/compose.yaml -f infra/docker/compose.observability.yaml up -d",
+    "infra:obs:down": "docker compose -f infra/docker/compose.yaml -f infra/docker/compose.observability.yaml down",
+    "check": "pnpm lint && pnpm format:check && pnpm test:unit"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.24.0",
+    "eslint": "9.24.0",
+    "globals": "16.0.0",
+    "prettier": "3.5.3"
+  }
+}

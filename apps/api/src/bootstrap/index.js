@@ -1,0 +1,158 @@
+import { createCacheClient } from '@axiom/cache';
+import { loadConfig } from '@axiom/config';
+import { checkDatabaseHealth, createPool } from '@axiom/database';
+import { createJobProducer } from '@axiom/messaging';
+import { createLogger, createMetricsRegistry, initTracing } from '@axiom/observability';
+import { createAuthRepository } from '../modules/identity/auth/auth.repository.js';
+import { createAuthService } from '../modules/identity/auth/auth.service.js';
+import { createAuthController } from '../modules/identity/auth/auth.controller.js';
+import { createTenantRepository } from '../modules/identity/tenants/tenant.repository.js';
+import { createTenantService } from '../modules/identity/tenants/tenant.service.js';
+import { createTenantController } from '../modules/identity/tenants/tenant.controller.js';
+import { createMembershipRepository } from '../modules/identity/memberships/membership.repository.js';
+import { createMembershipService } from '../modules/identity/memberships/membership.service.js';
+import { createMembershipController } from '../modules/identity/memberships/membership.controller.js';
+import { createInvitationRepository } from '../modules/identity/invitations/invitation.repository.js';
+import { createInvitationService } from '../modules/identity/invitations/invitation.service.js';
+import { createInvitationController } from '../modules/identity/invitations/invitation.controller.js';
+import { createRoleRepository } from '../modules/identity/roles-permissions/role.repository.js';
+import { createRoleService } from '../modules/identity/roles-permissions/role.service.js';
+import { createRoleController } from '../modules/identity/roles-permissions/role.controller.js';
+import { createApiKeyRepository } from '../modules/identity/api-keys/api-key.repository.js';
+import { createApiKeyService } from '../modules/identity/api-keys/api-key.service.js';
+import { createApiKeyController } from '../modules/identity/api-keys/api-key.controller.js';
+
+function createEmailAdapter(config, logger) {
+  if (config.EMAIL_PROVIDER === 'disabled') {
+    return {
+      provider: 'disabled',
+      async send() {
+        return { accepted: false, reason: 'disabled' };
+      },
+    };
+  }
+  return {
+    provider: config.EMAIL_PROVIDER,
+    async send(message) {
+      // Never log raw tokens outside explicit development debug inspection
+      logger.info(
+        { email_provider: config.EMAIL_PROVIDER, type: message.type, to: message.to },
+        'Dispatched email via sandbox/console adapter (no external email sent)',
+      );
+      return { accepted: true };
+    },
+  };
+}
+
+/**
+ * Composition root for the Axiom OS API process.
+ * Accepts optional dependency overrides for isolated testing.
+ */
+export function buildContainer(overrides = {}) {
+  const config = overrides.config ?? loadConfig();
+  const logger =
+    overrides.logger ??
+    createLogger({
+      serviceName: config.OTEL_SERVICE_NAME,
+      level: config.LOG_LEVEL,
+      pretty: config.LOG_PRETTY,
+    });
+  const metrics = overrides.metrics ?? createMetricsRegistry();
+  const pool = overrides.pool ?? createPool(config);
+  const cache =
+    overrides.cache !== undefined
+      ? overrides.cache
+      : createCacheClient({
+          url: config.REDIS_CACHE_URL,
+          keyPrefix: config.REDIS_CACHE_KEY_PREFIX,
+          defaultTtlSeconds: config.REDIS_CACHE_DEFAULT_TTL_SECONDS,
+          logger,
+        });
+  const jobProducer =
+    overrides.jobProducer !== undefined
+      ? overrides.jobProducer
+      : createJobProducer({
+          url: config.REDIS_QUEUE_URL,
+          prefix: config.BULLMQ_PREFIX,
+          defaultAttempts: config.WORKER_JOB_MAX_ATTEMPTS,
+          defaultBackoffMs: config.WORKER_JOB_BACKOFF_MS,
+          logger,
+        });
+  const emailAdapter = overrides.emailAdapter ?? createEmailAdapter(config, logger);
+
+  // Identity repositories & services
+  const authRepo = createAuthRepository(pool);
+  const tenantRepo = createTenantRepository(pool);
+  const membershipRepo = createMembershipRepository(pool);
+  const invitationRepo = createInvitationRepository(pool);
+  const roleRepo = createRoleRepository(pool);
+  const apiKeyRepo = createApiKeyRepository(pool);
+
+  const authService = createAuthService({
+    pool,
+    authRepo,
+    config,
+    metrics,
+    emailAdapter,
+    jobProducer,
+  });
+  const tenantService = createTenantService({ pool, tenantRepo, config, logger });
+  const membershipService = createMembershipService({ membershipRepo });
+  const invitationService = createInvitationService({
+    pool,
+    invitationRepo,
+    config,
+    emailAdapter,
+    jobProducer,
+  });
+  const roleService = createRoleService({ pool, roleRepo });
+  const apiKeyService = createApiKeyService({ apiKeyRepo, config });
+
+  const identityControllers = {
+    auth: createAuthController(authService),
+    tenant: createTenantController(tenantService),
+    membership: createMembershipController(membershipService),
+    invitation: createInvitationController(invitationService),
+    role: createRoleController(roleService),
+    apiKey: createApiKeyController(apiKeyService),
+  };
+
+  async function checkDependencies() {
+    const [database, redisCache, redisQueue] = await Promise.all([
+      checkDatabaseHealth(pool),
+      cache ? cache.health() : Promise.resolve({ ok: false, latencyMs: null }),
+      jobProducer ? jobProducer.health() : Promise.resolve({ ok: false, latencyMs: null }),
+    ]);
+    return { database, redisCache, redisQueue };
+  }
+
+  let tracingHandle = { shutdown: async () => {} };
+
+  return {
+    config,
+    logger,
+    metrics,
+    pool,
+    cache,
+    jobProducer,
+    emailAdapter,
+    identityControllers,
+    checkDependencies,
+    async init() {
+      tracingHandle = await initTracing({
+        enabled: config.OTEL_ENABLED,
+        serviceName: config.OTEL_SERVICE_NAME,
+        exporterEndpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
+        logger,
+      });
+    },
+    async close() {
+      await Promise.allSettled([
+        tracingHandle.shutdown(),
+        cache?.close?.(),
+        jobProducer?.close?.(),
+        pool?.end?.(),
+      ]);
+    },
+  };
+}

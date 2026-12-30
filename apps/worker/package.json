@@ -1,0 +1,18 @@
+{
+  "name": "@axiom/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/main.js",
+  "scripts": {
+    "dev": "node --watch src/main.js",
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "@axiom/config": "workspace:*",
+    "@axiom/database": "workspace:*",
+    "@axiom/messaging": "workspace:*",
+    "@axiom/observability": "workspace:*",
+    "bullmq": "5.56.3"
+  }
+}

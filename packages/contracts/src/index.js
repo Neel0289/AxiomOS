@@ -1,0 +1,170 @@
+import { z } from 'zod';
+
+/**
+ * Standard machine-readable error codes shared across API modules.
+ */
+export const ErrorCodes = Object.freeze({
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  BAD_REQUEST: 'BAD_REQUEST',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  UNPROCESSABLE_ENTITY: 'UNPROCESSABLE_ENTITY',
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  GATEWAY_TIMEOUT: 'GATEWAY_TIMEOUT',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  TOKEN_EXPIRED: 'TOKEN_EXPIRED',
+  TOKEN_INVALID: 'TOKEN_INVALID',
+  TOKEN_REUSED: 'TOKEN_REUSED',
+  ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
+  TENANT_INACTIVE: 'TENANT_INACTIVE',
+  TENANT_MEMBERSHIP_REQUIRED: 'TENANT_MEMBERSHIP_REQUIRED',
+  INVITATION_INVALID: 'INVITATION_INVALID',
+  INVITATION_EXPIRED: 'INVITATION_EXPIRED',
+  API_KEY_INVALID: 'API_KEY_INVALID',
+  API_KEY_REVOKED: 'API_KEY_REVOKED',
+  PLATFORM_ADMIN_REQUIRED: 'PLATFORM_ADMIN_REQUIRED',
+});
+
+/**
+ * Base application error class mapped safely by global Express error middleware.
+ */
+export class AppError extends Error {
+  /**
+   * @param {object} params
+   * @param {string} params.code
+   * @param {string} params.message
+   * @param {number} [params.statusCode=500]
+   * @param {unknown} [params.details]
+   * @param {boolean} [params.expose=true]
+   */
+  constructor({ code, message, statusCode = 500, details, expose = true }) {
+    super(message);
+    this.name = 'AppError';
+    this.code = code;
+    this.statusCode = statusCode;
+    this.details = details;
+    this.expose = expose;
+    Error.captureStackTrace?.(this, this.constructor);
+  }
+}
+
+export class ValidationError extends AppError {
+  constructor(message = 'Request validation failed', details) {
+    super({ code: ErrorCodes.VALIDATION_ERROR, message, statusCode: 400, details });
+    this.name = 'ValidationError';
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Authentication required', code = ErrorCodes.UNAUTHENTICATED) {
+    super({ code, message, statusCode: 401 });
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'Insufficient permission', code = ErrorCodes.FORBIDDEN) {
+    super({ code, message, statusCode: 403 });
+    this.name = 'ForbiddenError';
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message = 'Resource not found', code = ErrorCodes.NOT_FOUND) {
+    super({ code, message, statusCode: 404 });
+    this.name = 'NotFoundError';
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = 'Resource conflict', code = ErrorCodes.CONFLICT, details) {
+    super({ code, message, statusCode: 409, details });
+    this.name = 'ConflictError';
+  }
+}
+
+export class BusinessRuleError extends AppError {
+  constructor(message = 'Business rule violated', code = ErrorCodes.UNPROCESSABLE_ENTITY, details) {
+    super({ code, message, statusCode: 422, details });
+    this.name = 'BusinessRuleError';
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service temporarily unavailable', code = ErrorCodes.SERVICE_UNAVAILABLE) {
+    super({ code, message, statusCode: 503 });
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
+/**
+ * Standard success envelope.
+ * @param {unknown} data
+ * @param {string} requestId
+ * @param {Record<string, unknown>} [meta]
+ */
+export function okEnvelope(data, requestId, meta) {
+  const body = {
+    success: true,
+    data,
+    request_id: requestId,
+  };
+  if (meta !== undefined) {
+    body.meta = meta;
+  }
+  return body;
+}
+
+/**
+ * Standard error envelope (never leaks SQL, stack traces, or secrets).
+ * @param {{ code: string, message: string, details?: unknown }} error
+ * @param {string} requestId
+ */
+export function errorEnvelope(error, requestId) {
+  const payload = {
+    code: error.code,
+    message: error.message,
+  };
+  if (error.details !== undefined) {
+    payload.details = error.details;
+  }
+  return {
+    error: payload,
+    request_id: requestId,
+  };
+}
+
+export const uuidSchema = z.string().uuid('Must be a valid canonical UUID');
+
+export const paginationQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    cursor: z.string().min(1).max(256).optional(),
+  })
+  .strict();
+
+/**
+ * Provisional tenant lifecycle statuses (see docs/decisions/unresolved-decisions.md DEC-005).
+ */
+export const TENANT_STATUSES = Object.freeze(['provisioning', 'active', 'suspended', 'archived']);
+export const USER_STATUSES = Object.freeze(['active', 'suspended', 'disabled']);
+export const MEMBERSHIP_STATUSES = Object.freeze(['active', 'suspended', 'removed']);
+
+/**
+ * Provisional permission code constants (NOT finalized production RBAC matrix — DEC-001).
+ */
+export const ProvisionalPermissions = Object.freeze({
+  TENANT_READ: 'tenants.read',
+  TENANT_UPDATE: 'tenants.update',
+  MEMBERSHIPS_READ: 'memberships.read',
+  MEMBERSHIPS_MANAGE: 'memberships.manage',
+  INVITATIONS_CREATE: 'invitations.create',
+  ROLES_READ: 'roles.read',
+  ROLES_MANAGE: 'roles.manage',
+  API_KEYS_READ: 'api_keys.read',
+  API_KEYS_MANAGE: 'api_keys.manage',
+});

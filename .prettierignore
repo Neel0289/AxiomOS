@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+docs/references/
+docs/api/proposed-openapi/
+docs/database/*.pdf
+pnpm-lock.yaml
