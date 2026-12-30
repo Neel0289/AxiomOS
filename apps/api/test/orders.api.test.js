@@ -471,7 +471,18 @@ test('Phase 4 tenant migration SQL contains all 8 orders tables and approved ame
 test('Phase 4 Orders — all 15 APIs (AX-049..AX-063), digital/physical rules & inventory boundary', async () => {
   const pool = createOrdersMockPool();
   const config = loadConfig(buildTestEnv(), { loadDotenv: false });
-  const container = buildContainer({ config, pool, cache: null, jobProducer: null });
+  const container = buildContainer({
+    config,
+    pool,
+    cache: null,
+    jobProducer: null,
+    // Explicitly test the unavailable-inventory boundary inside the isolated Phase 4 unit test
+    inventoryPort: {
+      isAvailable: false,
+      async reserveForOrderItems() {},
+      async releaseForOrder() {},
+    },
+  });
   const srv = await startTestServer(createApp(container));
 
   const token = await signAccessToken({

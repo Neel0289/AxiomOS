@@ -44,6 +44,7 @@ function createFakePlatformPool() {
       s.includes('CREATE TABLE IF NOT EXISTS customers') ||
       s.includes('CREATE TABLE IF NOT EXISTS categories') ||
       s.includes('CREATE TABLE IF NOT EXISTS carts') ||
+      s.includes('CREATE TABLE IF NOT EXISTS warehouses') ||
       s.includes('CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_email_lower') ||
       s.includes('schema_migrations')
     ) {

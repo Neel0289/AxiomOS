@@ -34,6 +34,8 @@ export const ErrorCodes = Object.freeze({
   INVALID_STATE_TRANSITION: 'INVALID_STATE_TRANSITION',
   SHIPPING_ADDRESS_REQUIRED: 'SHIPPING_ADDRESS_REQUIRED',
   INVENTORY_RESERVATION_UNAVAILABLE: 'INVENTORY_RESERVATION_UNAVAILABLE',
+  INSUFFICIENT_STOCK: 'INSUFFICIENT_STOCK',
+  VERSION_CONFLICT: 'VERSION_CONFLICT',
 });
 
 /**
@@ -189,6 +191,15 @@ export const RETURN_STATUSES = Object.freeze([
   'refunded',
   'cancelled',
 ]);
+export const SUPPLIER_STATUSES = Object.freeze(['active', 'inactive']);
+export const PURCHASE_ORDER_STATUSES = Object.freeze([
+  'draft',
+  'submitted',
+  'partially_received',
+  'received',
+  'cancelled',
+]);
+export const RESERVATION_STATUSES = Object.freeze(['active', 'fulfilled', 'released', 'expired']);
 
 /**
  * Exact non-negative decimal money string schema (e.g. "499.00").
@@ -285,4 +296,13 @@ export const ProvisionalPermissions = Object.freeze({
   RETURNS_READ: 'returns.read',
   RETURNS_WRITE: 'returns.write',
   RETURNS_DECIDE: 'returns.decide',
+  WAREHOUSES_READ: 'warehouses.read',
+  WAREHOUSES_WRITE: 'warehouses.write',
+  INVENTORY_READ: 'inventory.read',
+  INVENTORY_ADJUST: 'inventory.adjust',
+  INVENTORY_ADJUST_APPROVE: 'inventory.adjust.approve',
+  SUPPLIERS_READ: 'suppliers.read',
+  SUPPLIERS_WRITE: 'suppliers.write',
+  PURCHASE_ORDERS_READ: 'purchase_orders.read',
+  PURCHASE_ORDERS_WRITE: 'purchase_orders.write',
 });

@@ -5,6 +5,7 @@ import { createQueueConnection, QueueNames } from '@axiom/messaging';
 import { createLogger } from '@axiom/observability';
 import { createIdentityProcessor } from './processors/identity.processor.js';
 import { createOrdersProcessor } from './processors/orders.processor.js';
+import { createInventoryProcessor } from './processors/inventory.processor.js';
 
 const config = loadConfig();
 const logger = createLogger({ serviceName: 'axiom-os-worker', level: config.LOG_LEVEL });
@@ -23,7 +24,17 @@ const ordersWorker = new Worker(QueueNames.ORDERS, createOrdersProcessor({ pool,
   concurrency: Math.max(1, Math.min(config.WORKER_CONCURRENCY, 3)),
 });
 
-for (const w of [identityWorker, ordersWorker]) {
+const inventoryWorker = new Worker(
+  QueueNames.INVENTORY,
+  createInventoryProcessor({ pool, logger }),
+  {
+    connection,
+    prefix: config.BULLMQ_PREFIX,
+    concurrency: Math.max(1, Math.min(config.WORKER_CONCURRENCY, 3)),
+  },
+);
+
+for (const w of [identityWorker, ordersWorker, inventoryWorker]) {
   w.on('failed', (job, err) => {
     logger.error({ job_id: job?.id, job_name: job?.name, err: err.message }, 'Worker job failed');
   });
@@ -34,7 +45,7 @@ for (const w of [identityWorker, ordersWorker]) {
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Worker graceful shutdown initiated');
-  await Promise.all([identityWorker.close(), ordersWorker.close()]);
+  await Promise.all([identityWorker.close(), ordersWorker.close(), inventoryWorker.close()]);
   await connection.quit().catch(() => connection.disconnect());
   await pool.end();
   process.exit(0);

@@ -52,6 +52,18 @@ import { createShipmentController } from '../modules/orders/shipments/shipment.c
 import { createReturnRepository } from '../modules/orders/returns/return.repository.js';
 import { createReturnService } from '../modules/orders/returns/return.service.js';
 import { createReturnController } from '../modules/orders/returns/return.controller.js';
+import { createWarehouseRepository } from '../modules/inventory/warehouses/warehouse.repository.js';
+import { createWarehouseService } from '../modules/inventory/warehouses/warehouse.service.js';
+import { createWarehouseController } from '../modules/inventory/warehouses/warehouse.controller.js';
+import { createStockRepository } from '../modules/inventory/stock/stock.repository.js';
+import { createStockService } from '../modules/inventory/stock/stock.service.js';
+import { createStockController } from '../modules/inventory/stock/stock.controller.js';
+import { createSupplierRepository } from '../modules/inventory/suppliers/supplier.repository.js';
+import { createSupplierService } from '../modules/inventory/suppliers/supplier.service.js';
+import { createSupplierController } from '../modules/inventory/suppliers/supplier.controller.js';
+import { createPurchaseOrderRepository } from '../modules/inventory/purchase-orders/purchase-order.repository.js';
+import { createPurchaseOrderService } from '../modules/inventory/purchase-orders/purchase-order.service.js';
+import { createPurchaseOrderController } from '../modules/inventory/purchase-orders/purchase-order.controller.js';
 
 function createEmailAdapter(config, logger) {
   if (config.EMAIL_PROVIDER === 'disabled') {
@@ -217,15 +229,33 @@ export function buildContainer(overrides = {}) {
     review: createReviewController(reviewService),
   };
 
-  // Inventory reservation port boundary (Phase 5 provides real locking implementation).
-  // When absent, physical/mixed checkout explicitly returns 503 rather than faking stock guarantees.
-  const inventoryPort = overrides.inventoryPort ?? {
-    isAvailable: false,
-    async reserveForOrderItems() {
-      throw new Error('Inventory reservation service is not enabled (pending Phase 5)');
-    },
-    async releaseForOrder() {},
+  // Inventory repositories & services (Phase 5 — 16 APIs)
+  const warehouseRepo = createWarehouseRepository();
+  const stockRepo = createStockRepository();
+  const supplierRepo = createSupplierRepository();
+  const poRepo = createPurchaseOrderRepository();
+
+  const warehouseService = createWarehouseService({ pool, warehouseRepo, auditRecorder });
+  const stockService = createStockService({ pool, stockRepo, config, auditRecorder });
+  const supplierService = createSupplierService({ pool, supplierRepo, auditRecorder });
+  const poService = createPurchaseOrderService({
+    pool,
+    poRepo,
+    supplierRepo,
+    warehouseRepo,
+    stockRepo,
+    auditRecorder,
+  });
+
+  const inventoryControllers = {
+    warehouse: createWarehouseController(warehouseService),
+    stock: createStockController(stockService),
+    supplier: createSupplierController(supplierService),
+    purchaseOrder: createPurchaseOrderController(poService),
   };
+
+  // Real transactional inventoryPort wired into Orders checkout (AX-054) & cancel (AX-057)
+  const inventoryPort = overrides.inventoryPort ?? stockService.inventoryPort;
 
   // Orders repositories & services (Phase 4 — 15 APIs)
   const cartRepo = createCartRepository();
@@ -295,6 +325,7 @@ export function buildContainer(overrides = {}) {
     customerControllers,
     catalogControllers,
     orderControllers,
+    inventoryControllers,
     checkDependencies,
     async init() {
       tracingHandle = await initTracing({
